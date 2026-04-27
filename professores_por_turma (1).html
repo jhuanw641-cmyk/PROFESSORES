@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Professores × Turmas 2026</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#ffffff;--bg2:#f5f5f5;--bg3:#ebebeb;
+    --text:#1a1a1a;--text2:#666;--text3:#999;
+    --border:#e0e0e0;
+  }
+  .dark {
+    --bg:#1a1a1a;--bg2:#252525;--bg3:#303030;
+    --text:#f0f0f0;--text2:#aaa;--text3:#777;
+    --border:#3a3a3a;
+  }
+  body { font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); padding:1.5rem; transition:background .3s,color .3s; }
+  .container { max-width:740px; margin:0 auto; }
+  h1 { font-size:18px; font-weight:500; margin-bottom:1.5rem; }
+  .top-bar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:1.5rem; align-items:center; }
+  .label { font-size:13px; color:var(--text2); }
+  .search-input { padding:6px 10px; font-size:13px; border:0.5px solid var(--border); border-radius:8px; background:var(--bg2); color:var(--text); min-width:180px; }
+  .view-toggle { display:flex; gap:6px; }
+  .view-btn { padding:5px 14px; font-size:13px; border-radius:8px; border:0.5px solid var(--border); cursor:pointer; background:transparent; color:var(--text2); }
+  .view-btn.active { background:var(--bg3); color:var(--text); font-weight:500; }
+  .dark-toggle { padding:5px 12px; font-size:13px; border-radius:8px; border:0.5px solid var(--border); cursor:pointer; background:transparent; color:var(--text2); margin-left:auto; }
+  .prof-section { margin-bottom:1.8rem; }
+  .prof-header { display:flex; align-items:center; gap:10px; margin-bottom:.7rem; }
+  .prof-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+  .prof-name { font-size:15px; font-weight:600; }
+  .total-badge { font-size:11px; color:var(--text3); }
+  .turma-list { display:flex; flex-wrap:wrap; gap:8px; }
+  .turma-card { padding:8px 12px; border-radius:10px; border:0.5px solid var(--border); background:var(--bg2); min-width:130px; }
+  .turma-card-name { font-weight:700; font-size:13px; margin-bottom:4px; }
+  .aula-row { font-size:11px; color:var(--text3); display:flex; gap:4px; margin-top:2px; align-items:center; }
+  .dia-tag { font-size:10px; font-weight:600; color:var(--text2); background:var(--bg3); border-radius:4px; padding:1px 5px; white-space:nowrap; flex-shrink:0; }
+  .mat-tag { font-size:11px; color:var(--text3); }
+  .turma-total { font-size:11px; font-weight:600; color:var(--text2); margin-top:5px; padding-top:4px; border-top:0.5px solid var(--border); }
+  .divider { border:none; border-top:0.5px solid var(--border); margin-bottom:1.5rem; }
+  .turma-section { margin-bottom:1.8rem; }
+  .turma-header { font-size:15px; font-weight:600; margin-bottom:.6rem; padding-bottom:4px; border-bottom:2px solid var(--border); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { background:var(--bg2); color:var(--text2); font-weight:500; padding:7px 10px; text-align:left; border-bottom:0.5px solid var(--border); }
+  td { padding:7px 10px; border-bottom:0.5px solid var(--border); vertical-align:top; }
+  .badge { display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:500; }
+  .count-pill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:12px; font-weight:600; background:var(--bg3); color:var(--text2); }
+  .detail-line { font-size:11px; color:var(--text3); margin-top:3px; display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Professores × Turmas — 2026</h1>
+  <div class="top-bar">
+    <span class="label">Ver por:</span>
+    <div class="view-toggle">
+      <button class="view-btn active" onclick="setView('prof',this)">Professor</button>
+      <button class="view-btn" onclick="setView('turma',this)">Turma</button>
+    </div>
+    <input class="search-input" id="search" placeholder="🔍 Buscar..." oninput="render()" />
+    <button class="dark-toggle" id="dark-btn" onclick="toggleDark()">🌙 Escuro</button>
+  </div>
+  <div id="content"></div>
+</div>
+
+<script>
+const PROF_COLORS = {
+  "Nilmar":   {l:"#EEEDFE",d:"#2a2060",tl:"#3C3489",td:"#c8c3f8"},
+  "Islara":   {l:"#E6F1FB",d:"#0a2d50",tl:"#0C447C",td:"#90c4f0"},
+  "Alex":     {l:"#E1F5EE",d:"#04342C",tl:"#085041",td:"#6fd4b0"},
+  "Hagda":    {l:"#FAEEDA",d:"#412402",tl:"#633806",td:"#f5c97a"},
+  "Ludmilla": {l:"#EAF3DE",d:"#173404",tl:"#27500A",td:"#a8d96a"},
+  "Delzeni":  {l:"#FCEBEB",d:"#500d0d",tl:"#791F1F",td:"#f5a0a0"},
+  "Eldira":   {l:"#FFF0E6",d:"#3d1800",tl:"#993300",td:"#ffb07a"},
+  "Thalita":  {l:"#FBEAF0",d:"#4b1528",tl:"#72243E",td:"#f0a0c0"},
+  "Eder":     {l:"#E8F4F8",d:"#0a2535",tl:"#1a5276",td:"#7ec8e3"},
+};
+
+const DIAS = ["2ª Feira","3ª Feira","4ª Feira","5ª Feira","6ª Feira"];
+const DIAS_ABREV = {"2ª Feira":"2ª","3ª Feira":"3ª","4ª Feira":"4ª","5ª Feira":"5ª","6ª Feira":"6ª"};
+const TURMAS = ["6A","6B","7A","7B","8A","8B","9A","9B"];
+
+const RAW = {
+  "2ª Feira": {
+    "6A":["Nilmar hist.","Islara Arte","Alex Geog.","Islara","Ludmilla Ciências"],
+    "6B":["Hagda Ed. Fís.","Thalita Mat.","Islara","Ludmilla Ciências","Nilmar hist."],
+    "7A":["Ludmilla Ciências","Hagda Ed. Fís.","Thalita Mat.","Nilmar hist.","Islara"],
+    "7B":["Islara Arte","Ludmilla Ciências","Hagda Ed. Fís.","Eldira","Delzeni mat."],
+    "8A":["Thalita Religião","Nilmar hist.","Ludmilla Ciências","Delzeni mat.","Eldira"],
+    "8B":["Delzeni mat.","Alex Geog.","Eldira","Hagda Ed. Fís.","Eder Inglês"],
+    "9A":["Eldira","Delzeni mat.","Nilmar hist.","Alex Geog.","Hagda Ed. Fís."],
+    "9B":["Alex Geog.","Eldira","Delzeni mat.","Eder Inglês","Thalita Religião"]
+  },
+  "3ª Feira": {
+    "6A":["Alex Geog.","Thalita Mat.","Hagda Inglês","Thalita Mat.","Islara"],
+    "6B":["Thalita Mat.","Alex Geog.","Islara Arte","Hagda Inglês","Thalita Mat."],
+    "7A":["Islara Arte","Ludmilla Ciências","Nilmar hist.","Alex Geog.","Hagda Inglês"],
+    "7B":["Delzeni mat.","Nilmar hist.","Alex Geog.","Ludmilla Ciências","Eldira"],
+    "8A":["Hagda Ed. Fís.","Islara Arte","Delzeni mat.","Eldira","Alex Geog."],
+    "8B":["Nilmar hist.","Delzeni mat.","Eldira","Islara Arte","Ludmilla Ciências"],
+    "9A":["Ludmilla Ciências","Eldira","Thalita Religião","Delzeni mat.","Nilmar hist."],
+    "9B":["Eldira","Hagda Ed. Fís.","Ludmilla Ciências","Nilmar hist.","Delzeni mat."]
+  },
+  "4ª Feira": {
+    "6A":["Ludmilla Ciências","Nilmar hist.","Alex Geog.","Thalita Mat.","Islara"],
+    "6B":["Alex Geog.","Hagda Inglês","Nilmar hist.","Islara","Thalita Religião"],
+    "7A":["Hagda Ed. Fís.","Thalita Mat.","Thalita Mat.","Nilmar hist.","Ludmilla Ciências"],
+    "7B":["Thalita Religião","Delzeni mat.","Hagda Ed. Fís.","Alex Geog.","Eldira"],
+    "8A":["Eldira","Alex Geog.","Delzeni mat.","Ludmilla Ciências","Hagda Inglês"],
+    "8B":["Nilmar hist.","Ludmilla Ciências","Eldira","Delzeni mat.","Eder Inglês"],
+    "9A":["Islara Arte","Eldira","Eder Inglês","Hagda Ed. Fís.","Delzeni mat."],
+    "9B":["Delzeni mat.","Islara Arte","Ludmilla Ciências","Eldira","Alex Geog."]
+  },
+  "5ª Feira": {
+    "6A":["Nilmar hist.","Islara","Ludmilla Ciências","Thalita Mat.","Thalita Ed. Fis."],
+    "6B":["Thalita Mat.","Ludmilla Ciências","Islara","Nilmar hist.","Islara"],
+    "7A":["Islara","Thalita Mat.","Thalita Religião","Islara","Alex Geog."],
+    "7B":["Delzeni mat.","Hagda Inglês","Nilmar hist.","Alex Geog.","Eldira"],
+    "8A":["Alex Geog.","Delzeni mat.","Hagda Ed. Fís.","Eldira","Nilmar hist."],
+    "8B":["Eldira","Alex Geog.","Delzeni mat.","Ludmilla Ciências","Hagda Ed. Fís."],
+    "9A":["Ludmilla Ciências","Eldira","Alex Geog.","Delzeni mat.","Eder Inglês"],
+    "9B":["Hagda Ed. Fís.","Nilmar hist.","Eldira","Eder Inglês","Delzeni mat."]
+  },
+  "6ª Feira": {
+    "6A":["Islara Religião","Hagda Inglês","Thalita Mat.","Islara","Thalita Ed. Fis."],
+    "6B":["Hagda Ed. Fís.","Alex Geog.","Islara","Thalita Mat.","Ludmilla Ciências"],
+    "7A":["Thalita Mat.","Islara","Alex Geog.","Hagda Inglês","Islara"],
+    "7B":["Ludmilla Ciências","Delzeni mat.","Eldira","Nilmar hist.","Hagda Inglês"],
+    "8A":["Delzeni mat.","Ludmilla Ciências","Hagda Inglês","Eldira","Nilmar hist."],
+    "8B":["Nilmar hist.","Thalita Religião","Delzeni mat.","Alex Geog.","Eldira"],
+    "9A":["Eldira","Nilmar hist.","Ludmilla Ciências","Delzeni mat.","Alex Geog."],
+    "9B":["Alex Geog.","Eldira","Nilmar hist.","Ludmilla Ciências","Delzeni mat."]
+  }
+};
+
+const profData = {};
+const turmaData = {};
+
+for (const dia of DIAS) {
+  for (const turma of TURMAS) {
+    for (const subj of RAW[dia][turma]) {
+      const parts = subj.split(" ");
+      const prof = parts[0];
+      const mat = parts.slice(1).join(" ");
+      if (!profData[prof]) profData[prof] = {};
+      if (!profData[prof][turma]) profData[prof][turma] = [];
+      profData[prof][turma].push({dia, mat});
+      if (!turmaData[turma]) turmaData[turma] = {};
+      if (!turmaData[turma][prof]) turmaData[turma][prof] = [];
+      turmaData[turma][prof].push({dia, mat});
+    }
+  }
+}
+
+let isDark = false;
+let currentView = 'prof';
+
+function toggleDark() {
+  isDark = !isDark;
+  document.body.classList.toggle("dark", isDark);
+  document.getElementById("dark-btn").textContent = isDark ? "☀️ Claro" : "🌙 Escuro";
+  render();
+}
+
+function setView(v, btn) {
+  currentView = v;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function getC(prof) {
+  const c = PROF_COLORS[prof];
+  if (!c) return {bg: isDark?"#2a2a2a":"#F1EFE8", color: isDark?"#aaa":"#444"};
+  return {bg: isDark?c.d:c.l, color: isDark?c.td:c.tl};
+}
+
+function render() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const container = document.getElementById('content');
+
+  if (currentView === 'prof') {
+    const profs = Object.keys(profData).sort();
+    let html = '';
+    for (const prof of profs) {
+      if (q && !prof.toLowerCase().includes(q)) continue;
+      const turmas = Object.entries(profData[prof]).sort((a,b) => a[0].localeCompare(b[0]));
+      const total = turmas.reduce((s,[,aulas]) => s + aulas.length, 0);
+      const c = getC(prof);
+      html += `<div class="prof-section">
+        <div class="prof-header">
+          <span class="prof-dot" style="background:${c.bg};border:1.5px solid ${c.color}"></span>
+          <span class="prof-name">${prof}</span>
+          <span class="total-badge">${turmas.length} turma${turmas.length>1?'s':''} · ${total} aula${total>1?'s':''}/semana</span>
+        </div>
+        <div class="turma-list">
+          ${turmas.map(([t, aulas]) => `
+            <div class="turma-card">
+              <div class="turma-card-name">${t[0]}º Ano ${t[1]}</div>
+              ${aulas.map(a => `
+                <div class="aula-row">
+                  <span class="dia-tag">${DIAS_ABREV[a.dia]}</span>
+                  <span class="mat-tag">${a.mat}</span>
+                </div>`).join('')}
+              <div class="turma-total">${aulas.length}× por semana</div>
+            </div>`).join('')}
+        </div>
+      </div><hr class="divider">`;
+    }
+    container.innerHTML = html || `<p style="color:var(--text3);font-size:13px">Nenhum professor encontrado.</p>`;
+
+  } else {
+    let html = '';
+    for (const turma of TURMAS) {
+      const profs = Object.entries(turmaData[turma]).sort((a,b) => b[1].length - a[1].length);
+      if (q && !profs.some(([p]) => p.toLowerCase().includes(q))) continue;
+      const total = profs.reduce((s,[,aulas]) => s + aulas.length, 0);
+      html += `<div class="turma-section">
+        <div class="turma-header">${turma[0]}º Ano ${turma[1]} <span style="font-weight:400;font-size:13px;color:var(--text3)">— ${total} aulas/semana</span></div>
+        <table><thead><tr><th>Professor(a)</th><th>Dia · Matéria</th><th>Total</th></tr></thead><tbody>`;
+      for (const [prof, aulas] of profs) {
+        if (q && !prof.toLowerCase().includes(q)) continue;
+        const c = getC(prof);
+        html += `<tr>
+          <td><span class="badge" style="background:${c.bg};color:${c.color}">${prof}</span></td>
+          <td>${aulas.map(a => `<div class="detail-line"><span class="dia-tag">${DIAS_ABREV[a.dia]}</span><span>${a.mat}</span></div>`).join('')}</td>
+          <td><span class="count-pill">${aulas.length}×</span></td>
+        </tr>`;
+      }
+      html += `</tbody></table></div>`;
+    }
+    container.innerHTML = html || `<p style="color:var(--text3);font-size:13px">Nenhuma turma encontrada.</p>`;
+  }
+}
+
+render();
+</script>
+</body>
+</html>
